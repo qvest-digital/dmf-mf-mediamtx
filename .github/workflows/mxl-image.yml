@@ -51,9 +51,88 @@ jobs:
           # PRs validate the cgo link against libmxl without publishing;
           # branch and tag pushes publish.
           push: ${{ github.event_name != 'pull_request' }}
+          # Loaded as well, so the SBOM below describes the image this build
+          # produced, on pull requests too.
+          load: true
           tags: |
             ghcr.io/qvest-digital/dmf-mf-mediamtx:${{ steps.tags.outputs.sha }}
             ${{ steps.tags.outputs.version && format('ghcr.io/qvest-digital/dmf-mf-mediamtx:{0}', steps.tags.outputs.version) || '' }}
             ${{ github.ref == 'refs/heads/main' && 'ghcr.io/qvest-digital/dmf-mf-mediamtx:latest' || '' }}
           cache-from: type=registry,ref=ghcr.io/qvest-digital/dmf-mf-mediamtx:buildcache
           cache-to: type=registry,ref=ghcr.io/qvest-digital/dmf-mf-mediamtx:buildcache,mode=max
+
+      # Pinned by commit: a tag of a third-party action can be moved.
+      - name: Set up Trivy
+        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: v0.76.2
+
+      # The image is catalogued once. The vulnerability report, the SPDX copy
+      # and the gate below are all derived from this one CycloneDX SBOM, so
+      # what a finding was matched against is the file that is kept.
+      #
+      # libmxl and the vcpkg ports in it are built from source in go-mxl and
+      # recorded by no package manager, so Trivy cannot see them. The image
+      # carries the fragment go-mxl ships for them, and its components are
+      # merged in by bom-ref: on a shared bom-ref the fragment's fields win
+      # and the properties of both are kept. The fragment is required by
+      # name, so losing it fails the step.
+      - name: Generate SBOM and vulnerability report
+        env:
+          REF: ghcr.io/qvest-digital/dmf-mf-mediamtx:${{ steps.tags.outputs.sha }}
+        run: |
+          set -o pipefail
+          trivy image --quiet --format cyclonedx --output sbom.trivy.json "$REF"
+          { cat sbom.trivy.json
+            docker run --rm --entrypoint sh "$REF" -c '
+              test -f /opt/libmxl/share/sbom/libmxl.cdx.json &&
+              cat /opt/*/share/sbom/*.cdx.json'
+          } | jq -s '.[0].components = ([.[].components // [] | .[]] | group_by(.["bom-ref"] // tojson)
+              | map(reduce .[] as $c ({}; . + $c + {properties: ((.properties // []) + ($c.properties // []) | unique)})
+                | if .properties == [] then del(.properties) else . end)) | .[0]' > sbom.cdx.json
+          trivy sbom --quiet --format spdx-json --output sbom.spdx.json sbom.cdx.json
+          trivy sbom --quiet --format json --output report.json sbom.cdx.json
+          # What the gate below sees, and what .trivyignore.yaml accepts.
+          # report.json keeps every finding regardless.
+          {
+            echo '### Trivy: fixable HIGH and CRITICAL'
+            echo '```'
+            trivy sbom --quiet --format table --severity HIGH,CRITICAL \
+              --ignore-unfixed --ignorefile .trivyignore.yaml --show-suppressed \
+              sbom.cdx.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload SBOM and report
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-${{ steps.tags.outputs.sha }}
+          path: |
+            sbom.cdx.json
+            sbom.spdx.json
+            report.json
+
+      - name: Set up ORAS
+        if: github.event_name != 'pull_request'
+        uses: oras-project/setup-oras@5e2f2482b30b0cb3e14e67f89a80c88c659a7c63 # v2.0.3
+        with:
+          version: 1.3.6
+
+      # Stored beside the image in GHCR as an OCI referrer, so the SBOM of a
+      # published tag outlives the workflow artifact's retention. A release
+      # attaches to its version tag, which only this run pushes: the commit
+      # tag is pushed by the branch build of the same commit as well.
+      - name: Attach SBOM to the image
+        if: github.event_name != 'pull_request'
+        env:
+          SUBJECT: ghcr.io/qvest-digital/dmf-mf-mediamtx:${{ steps.tags.outputs.version || steps.tags.outputs.sha }}
+        run: |
+          oras attach --artifact-type application/vnd.cyclonedx+json \
+            "$SUBJECT" sbom.cdx.json:application/vnd.cyclonedx+json
+
+      # Last, so a finding fails the job without holding back the push. A
+      # finding accepted in .trivyignore.yaml does not fail it.
+      - name: Fail on fixable HIGH and CRITICAL
+        run: |
+          trivy sbom --quiet --severity HIGH,CRITICAL --ignore-unfixed \
+            --ignorefile .trivyignore.yaml --exit-code 1 sbom.cdx.json
