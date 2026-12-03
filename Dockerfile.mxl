@@ -59,6 +59,9 @@ RUN go mod download && go generate ./... \
 FROM ghcr.io/qvest-digital/mxl-dmf-demo-app/mediamtx-mxl@sha256:0a9153b63ce429b60e268101e3ddb4d362228c05b90f5353f90e379b0a0bf2fa AS runtime
 COPY --from=builder /out/mediamtx /usr/local/bin/mediamtx
 COPY --from=builder /opt/libmxl/lib/ /opt/libmxl/lib/
+# libmxl is built from source and recorded by no package manager; this
+# CycloneDX fragment is what lets an image scan list it.
+COPY --from=builder /opt/libmxl/share/sbom/ /opt/libmxl/share/sbom/
 # MIT requires the notice to travel with substantial portions of the work.
 COPY LICENSE /usr/share/doc/mediamtx/LICENSE
 ENV LD_LIBRARY_PATH=/opt/libmxl/lib
