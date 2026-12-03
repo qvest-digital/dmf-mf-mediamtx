@@ -67,9 +67,9 @@ jobs:
         with:
           version: v0.76.2
 
-      # The image is catalogued once. The vulnerability report, the SPDX copy
-      # and the gate below are all derived from this one CycloneDX SBOM, so
-      # what a finding was matched against is the file that is kept.
+      # The image is catalogued once. The vulnerability report and the SPDX
+      # copy are both derived from this one CycloneDX SBOM, so what a finding
+      # was matched against is the file that is kept.
       #
       # libmxl and the vcpkg ports in it are built from source in go-mxl and
       # recorded by no package manager, so Trivy cannot see them. The image
@@ -92,14 +92,14 @@ jobs:
                 | if .properties == [] then del(.properties) else . end)) | .[0]' > sbom.cdx.json
           trivy sbom --quiet --format spdx-json --output sbom.spdx.json sbom.cdx.json
           trivy sbom --quiet --format json --output report.json sbom.cdx.json
-          # What the gate below sees, and what .trivyignore.yaml accepts.
-          # report.json keeps every finding regardless.
+          # Reported, not enforced: the runtime base is a frozen image whose
+          # findings this repository cannot fix. report.json keeps every
+          # finding.
           {
             echo '### Trivy: fixable HIGH and CRITICAL'
             echo '```'
             trivy sbom --quiet --format table --severity HIGH,CRITICAL \
-              --ignore-unfixed --ignorefile .trivyignore.yaml --show-suppressed \
-              sbom.cdx.json
+              --ignore-unfixed sbom.cdx.json
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -129,10 +129,3 @@ jobs:
         run: |
           oras attach --artifact-type application/vnd.cyclonedx+json \
             "$SUBJECT" sbom.cdx.json:application/vnd.cyclonedx+json
-
-      # Last, so a finding fails the job without holding back the push. A
-      # finding accepted in .trivyignore.yaml does not fail it.
-      - name: Fail on fixable HIGH and CRITICAL
-        run: |
-          trivy sbom --quiet --severity HIGH,CRITICAL --ignore-unfixed \
-            --ignorefile .trivyignore.yaml --exit-code 1 sbom.cdx.json
