@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.0-rc.20](https://github.com/qvest-digital/dmf-mf-mediamtx/compare/mxl-v1.0.0-rc.19...mxl-v1.0.0-rc.20) (2026-12-03)
+
+
+### Continuous Integration
+
+* keep an SBOM per image and gate on fixable HIGH and CRITICAL ([#65](https://github.com/qvest-digital/dmf-mf-mediamtx/issues/65)) ([bc78c0e](https://github.com/qvest-digital/dmf-mf-mediamtx/commit/bc78c0eead5becf21c8374408917e74c8cf9aa28))
+* report image vulnerabilities without failing the build ([#66](https://github.com/qvest-digital/dmf-mf-mediamtx/issues/66)) ([b952f90](https://github.com/qvest-digital/dmf-mf-mediamtx/commit/b952f90346389ef8a529028f3466aced9dfb0d2a))
+
 ## [1.0.0-rc.19](https://github.com/qvest-digital/dmf-mf-mediamtx/compare/mxl-v1.0.0-rc.18...mxl-v1.0.0-rc.19) (2026-11-25)
 
 
