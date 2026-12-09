@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.0.0-rc.21](https://github.com/qvest-digital/dmf-mf-mediamtx/compare/mxl-v1.0.0-rc.20...mxl-v1.0.0-rc.21) (2026-12-09)
+
+
+### Build System
+
+* **deps:** bump github.com/pion/dtls/v3 from 3.1.5 to 3.1.14 ([#68](https://github.com/qvest-digital/dmf-mf-mediamtx/issues/68)) ([4333914](https://github.com/qvest-digital/dmf-mf-mediamtx/commit/43339142da1173222569d30ca44dbdc0ad1eb3ca))
+
+
+### Continuous Integration
+
+* release with the DMF Access app token ([#70](https://github.com/qvest-digital/dmf-mf-mediamtx/issues/70)) ([0deb521](https://github.com/qvest-digital/dmf-mf-mediamtx/commit/0deb52134c6342c60b0bb2f13f3176d2e20fdbbe))
+
 ## [1.0.0-rc.20](https://github.com/qvest-digital/dmf-mf-mediamtx/compare/mxl-v1.0.0-rc.19...mxl-v1.0.0-rc.20) (2026-12-03)
 
 
