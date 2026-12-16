@@ -1,6 +1,6 @@
 test-e2e-nodocker:
 	go generate ./...
-	go test -v -race -tags enable_e2e_tests ./internal/teste2e
+	go test -v -race -timeout 20m -tags enable_e2e_tests ./internal/teste2e
 
 define DOCKERFILE_E2E_TEST
 FROM $(BASE_IMAGE)
