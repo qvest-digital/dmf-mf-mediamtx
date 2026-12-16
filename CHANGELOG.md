@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.0.0-rc.21](https://github.com/qvest-digital/dmf-mf-mediamtx/compare/mxl-v1.0.0-rc.20...mxl-v1.0.0-rc.21) (2026-12-16)
+
+
+### Dependencies
+
+* move onto go-mxl 1.1.0-rc.21 ([#71](https://github.com/qvest-digital/dmf-mf-mediamtx/issues/71)) ([dd607ed](https://github.com/qvest-digital/dmf-mf-mediamtx/commit/dd607ed977ed803d5e969df2d48f08a3ca3a08bc))
+
+
+### Build System
+
+* **deps:** bump github.com/pion/dtls/v3 from 3.1.5 to 3.1.14 ([#68](https://github.com/qvest-digital/dmf-mf-mediamtx/issues/68)) ([4333914](https://github.com/qvest-digital/dmf-mf-mediamtx/commit/43339142da1173222569d30ca44dbdc0ad1eb3ca))
+
+
+### Continuous Integration
+
+* release with the DMF Access app token ([#70](https://github.com/qvest-digital/dmf-mf-mediamtx/issues/70)) ([0deb521](https://github.com/qvest-digital/dmf-mf-mediamtx/commit/0deb52134c6342c60b0bb2f13f3176d2e20fdbbe))
+* retry the rpicamera download and raise the e2e timeout ([#72](https://github.com/qvest-digital/dmf-mf-mediamtx/issues/72)) ([3e08fcd](https://github.com/qvest-digital/dmf-mf-mediamtx/commit/3e08fcd7e33666e3ffba2a32a10f9c82d98d1969))
+
 ## [1.0.0-rc.20](https://github.com/qvest-digital/dmf-mf-mediamtx/compare/mxl-v1.0.0-rc.19...mxl-v1.0.0-rc.20) (2026-12-03)
 
 
