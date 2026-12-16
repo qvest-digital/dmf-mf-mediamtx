@@ -3,7 +3,7 @@
 # libmxl, so the binary is built against the same one the writers and the node
 # agent link, and the runtime stage carries that .so beside it.
 # renovate: datasource=docker depName=ghcr.io/qvest-digital/go-mxl-builder
-ARG GO_MXL_TAG=1.1.0-rc.15
+ARG GO_MXL_TAG=1.1.0-rc.21
 
 # -------- 1. monitoring: libmxl-monitoring and its OTLP exporter --------
 # Static libraries, linked into the binary, so libmxl.so stays the only
@@ -62,6 +62,10 @@ COPY --from=builder /opt/libmxl/lib/ /opt/libmxl/lib/
 # libmxl is built from source and recorded by no package manager; this
 # CycloneDX fragment is what lets an image scan list it.
 COPY --from=builder /opt/libmxl/share/sbom/ /opt/libmxl/share/sbom/
+# libmxl carries its vcpkg dependencies in the .so, and BSD, MIT and Apache
+# require their notices to travel with every binary copy. The builder's set
+# is taken whole so it stays in step with what the libmxl build links.
+COPY --from=builder /usr/share/licenses/ /usr/share/licenses/
 # MIT requires the notice to travel with substantial portions of the work.
 COPY LICENSE /usr/share/doc/mediamtx/LICENSE
 ENV LD_LIBRARY_PATH=/opt/libmxl/lib
