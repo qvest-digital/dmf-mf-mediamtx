@@ -15,10 +15,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 const (
 	maxInboundRPICameraSize = 10 * 1024 * 1024
+	downloadAttempts        = 4
+	downloadRetryDelay      = 5 * time.Second
 )
 
 func safeArchivePath(baseDir string, name string) (string, error) {
@@ -89,13 +92,37 @@ func dumpTar(src io.Reader) error {
 	return nil
 }
 
+// get retries on network errors and 5xx responses, which GitHub returns
+// transiently.
+func get(url string, attempts int, delay time.Duration) (*http.Response, error) {
+	for i := 1; ; i++ {
+		res, err := http.Get(url)
+		if err == nil && res.StatusCode < http.StatusInternalServerError {
+			return res, nil
+		}
+
+		if i == attempts {
+			return res, err
+		}
+
+		if err == nil {
+			log.Printf("bad status code: %v, retrying...", res.StatusCode)
+			res.Body.Close()
+		} else {
+			log.Printf("%v, retrying...", err)
+		}
+		time.Sleep(delay)
+	}
+}
+
 func doSingle(version string, f string) error {
 	err := os.RemoveAll(strings.TrimSuffix(f, ".tar.gz"))
 	if err != nil {
 		return err
 	}
 
-	res, err := http.Get("https://github.com/bluenviron/mediamtx-rpicamera/releases/download/" + version + "/" + f)
+	res, err := get("https://github.com/bluenviron/mediamtx-rpicamera/releases/download/"+version+"/"+f,
+		downloadAttempts, downloadRetryDelay)
 	if err != nil {
 		return err
 	}
