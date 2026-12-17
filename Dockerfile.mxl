@@ -50,7 +50,30 @@ RUN go mod download && go generate ./... \
  && CGO_LDFLAGS="$(scripts/mxl-ldflags.sh)" go build -o /out/mediamtx . \
  && ldd /out/mediamtx | grep -E 'libmxl|not found' || true
 
-# -------- 3. runtime: swap the binary into the published image --------
+# -------- 3. licenses: notices of what the binary carries --------
+# Go modules, the Go standard library, the vcpkg ports linked statically and
+# hls.js, which go generate embeds. Each lands in /out/licenses/<component>/.
+FROM builder AS licenses
+# benburkert/openpgp is a copy of x/crypto/openpgp without a license file; its
+# sources carry the Go Authors' BSD notice, which is the Go LICENSE.
+RUN install -D "$(go env GOROOT)/LICENSE" "$(go env GOMODCACHE)/github.com/benburkert/openpgp@v0.0.0-20160410205803-c2471f86866c/LICENSE" \
+ && scripts/save-go-licenses.sh /out/licenses /out/mediamtx \
+ && install -D "$(go env GOROOT)/LICENSE" /out/licenses/go/LICENSE
+# A vcpkg port keeps its notice in share/<port>/copyright.
+COPY --from=monitoring /opt/otel/x64-linux/share /opt/otel/share
+RUN for f in /opt/otel/share/*/copyright; do \
+      install -D "$f" "/out/licenses/$(basename "$(dirname "$f")")/copyright"; \
+    done
+# The release archive hls.js is taken from ships no license file. The hash is
+# of the LICENSE at the tag in hlsjsdownloader/VERSION; a new tag fails the
+# build until the hash is updated.
+ARG HLSJS_LICENSE_SHA256=ca8773cf798c7ed997d4dd7c8e23c348699f8d5b7462636694cc14de6cda12db
+RUN install -d /out/licenses/hls.js \
+ && curl -fsSLo /out/licenses/hls.js/LICENSE \
+      "https://raw.githubusercontent.com/video-dev/hls.js/$(cat internal/servers/hls/hlsjsdownloader/VERSION)/LICENSE" \
+ && echo "${HLSJS_LICENSE_SHA256}  /out/licenses/hls.js/LICENSE" | sha256sum -c -
+
+# -------- 4. runtime: swap the binary into the published image --------
 # The base supplies ffmpeg and the entrypoint. It is published by another
 # repository, which makes this image depend on a package it does not own.
 # Pinned by digest rather than :latest: that package stops receiving builds,
@@ -66,6 +89,7 @@ COPY --from=builder /opt/libmxl/share/sbom/ /opt/libmxl/share/sbom/
 # require their notices to travel with every binary copy. The builder's set
 # is taken whole so it stays in step with what the libmxl build links.
 COPY --from=builder /usr/share/licenses/ /usr/share/licenses/
+COPY --from=licenses /out/licenses/ /usr/share/licenses/
 # MIT requires the notice to travel with substantial portions of the work.
 COPY LICENSE /usr/share/doc/mediamtx/LICENSE
 ENV LD_LIBRARY_PATH=/opt/libmxl/lib
