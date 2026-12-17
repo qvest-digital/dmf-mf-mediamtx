@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.0-rc.22](https://github.com/qvest-digital/dmf-mf-mediamtx/compare/mxl-v1.0.0-rc.21...mxl-v1.0.0-rc.22) (2026-12-17)
+
+
+### Build System
+
+* **image:** ship license texts of the binary's components ([#73](https://github.com/qvest-digital/dmf-mf-mediamtx/issues/73)) ([3915875](https://github.com/qvest-digital/dmf-mf-mediamtx/commit/39158751cfe5f3a28f33b0c39a880430afea13c8))
+
 ## [1.0.0-rc.21](https://github.com/qvest-digital/dmf-mf-mediamtx/compare/mxl-v1.0.0-rc.20...mxl-v1.0.0-rc.21) (2026-12-16)
 
 
