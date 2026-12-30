@@ -57,6 +57,8 @@ type flowDef struct {
 	MediaType   string `json:"media_type"`
 	FrameWidth  int    `json:"frame_width"`
 	FrameHeight int    `json:"frame_height"`
+	Colorspace  string `json:"colorspace"`
+	Transfer    string `json:"transfer_characteristic"`
 }
 
 type parent interface {
@@ -322,7 +324,7 @@ func (s *Source) runVideo(
 		published = true
 	}
 
-	enc, err := NewH264Encoder(encoderParamsFromConf(params.Conf, width, height, encodeRate, onData))
+	enc, err := NewH264Encoder(encoderParamsFromConf(params.Conf, def, encodeRate, onData))
 	if err != nil {
 		return fmt.Errorf("h264 encoder: %w", err)
 	}
@@ -577,18 +579,18 @@ func grainStep(rate mxl.Rational, maxRate uint) int64 {
 }
 
 // encoderParamsFromConf reads the mxlH264* fields off the path config and
-// produces the EncoderParams the encoder consumes. Geometry and rate are
+// produces the EncoderParams the encoder consumes. Geometry, colour and rate are
 // derived from the flow, not configurable per-path. onData is the per-AU
 // callback that does RTP packetization and substream publishing.
 func encoderParamsFromConf(
 	cnf *conf.Path,
-	width, height int, rate mxl.Rational,
+	def flowDef, rate mxl.Rational,
 	onData func([][]byte),
 ) EncoderParams {
 	return EncoderParams{
 		FFmpegPath: cnf.MXLFFmpegPath,
-		Width:      uint32(width),
-		Height:     uint32(height),
+		Width:      uint32(def.FrameWidth),
+		Height:     uint32(def.FrameHeight),
 		RateNum:    rate.Num,
 		RateDen:    rate.Den,
 		Preset:     cnf.MXLH264Preset,
@@ -596,6 +598,8 @@ func encoderParamsFromConf(
 		Bitrate:    uint32(cnf.MXLH264Bitrate),
 		IDRPeriod:  uint32(cnf.MXLH264IDRPeriod),
 		OutHeight:  uint32(cnf.MXLH264MaxHeight),
+		Colorspace: def.Colorspace,
+		Transfer:   def.Transfer,
 		OnData:     onData,
 	}
 }

@@ -1,6 +1,8 @@
 package mxl
 
 import (
+	"bytes"
+	"encoding/json"
 	"os/exec"
 	"strings"
 	"sync"
@@ -9,6 +11,8 @@ import (
 
 	"github.com/qvest-digital/go-mxl/mxl"
 	"github.com/stretchr/testify/require"
+
+	"github.com/bluenviron/mediamtx/internal/conf"
 )
 
 func argValue(t *testing.T, args []string, flag string) string {
@@ -122,6 +126,83 @@ func TestH264EncoderOneAccessUnitPerFrame(t *testing.T) {
 	for _, n := range slices {
 		require.Equal(t, encoderThreads, n)
 	}
+}
+
+func TestH264EncoderTagsTheColoursOfTheFlow(t *testing.T) {
+	for _, tool := range []string{"ffmpeg", "ffprobe"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skip(tool + " not on PATH")
+		}
+	}
+
+	for _, ca := range []struct {
+		name                 string
+		colorspace, transfer string
+		want                 string // range, matrix, transfer, primaries
+	}{
+		{"bt709", "BT709", "SDR", "tv,bt709,bt709,bt709"},
+		{"transfer left out", "BT709", "", "tv,bt709,bt709,bt709"},
+		{"bt2020", "BT2020", "SDR", "tv,bt2020nc,bt2020-10,bt2020"},
+		{"hlg", "BT2100", "HLG", "tv,bt2020nc,arib-std-b67,bt2020"},
+		{"pq", "BT2100", "PQ", "tv,bt2020nc,smpte2084,bt2020"},
+		// A guess written into the stream would override the player's.
+		{"undeclared", "", "", "unknown,unknown,unknown,unknown"},
+		{"unknown colorspace", "XYZ", "SDR", "unknown,unknown,unknown,unknown"},
+		{"unknown transfer", "BT709", "LINEAR", "unknown,unknown,unknown,unknown"},
+	} {
+		t.Run(ca.name, func(t *testing.T) {
+			const w, h = 640, 360
+			first := make(chan []byte, 1)
+			enc, err := NewH264Encoder(EncoderParams{
+				Width: w, Height: h, RateNum: 25, RateDen: 1,
+				Preset: "superfast", Profile: "high",
+				// Scaled down, as the thumbnails that need the tags are.
+				OutHeight:  180,
+				Colorspace: ca.colorspace, Transfer: ca.transfer,
+				OnData: func(au [][]byte) {
+					var b []byte
+					for _, nal := range au {
+						b = append(append(b, 0, 0, 0, 1), nal...)
+					}
+					select {
+					case first <- b:
+					default:
+					}
+				},
+			})
+			require.NoError(t, err)
+			t.Cleanup(func() {
+				enc.Close()
+				_ = enc.Wait()
+			})
+			c := make([]byte, w*h/4)
+			require.NoError(t, enc.Encode(make([]byte, w*h), c, c))
+
+			var au []byte
+			select {
+			case au = <-first:
+			case <-time.After(10 * time.Second):
+				t.Fatal("no access unit")
+			}
+			probe := exec.Command("ffprobe", "-v", "error", "-f", "h264", "-show_entries",
+				"stream=color_range,color_space,color_transfer,color_primaries", "-of", "csv=p=0", "-")
+			probe.Stdin = bytes.NewReader(au)
+			out, err := probe.Output()
+			require.NoError(t, err)
+			require.Equal(t, ca.want, strings.TrimSpace(string(out)))
+		})
+	}
+}
+
+func TestEncoderParamsTakeTheColoursOfTheFlow(t *testing.T) {
+	var def flowDef
+	require.NoError(t, json.Unmarshal([]byte(`{"media_type":"video/v210","frame_width":1920,
+		"frame_height":1080,"colorspace":"BT2020","transfer_characteristic":"HLG"}`), &def))
+	p := encoderParamsFromConf(&conf.Path{}, def, mxl.Rational{Num: 50, Den: 1}, nil)
+	require.Equal(t, "BT2020", p.Colorspace)
+	require.Equal(t, "HLG", p.Transfer)
+	require.Equal(t, uint32(1920), p.Width)
+	require.Equal(t, uint32(1080), p.Height)
 }
 
 func TestBuildFFmpegArgsIDRPeriodOverride(t *testing.T) {

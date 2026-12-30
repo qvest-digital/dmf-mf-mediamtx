@@ -27,6 +27,10 @@ type EncoderParams struct {
 	// OutHeight scales the picture to this height, the width following the
 	// aspect ratio; 0 or a height not below the input's keeps the input's.
 	OutHeight uint32
+	// Colorspace and Transfer are what the flow declares, in the NMOS IS-04
+	// spelling; see colourTags.
+	Colorspace string
+	Transfer   string
 
 	// OnData is invoked for every encoded access unit, in input order, from
 	// the encoder's reader goroutine. The callback may block (write to a
@@ -126,6 +130,38 @@ func defaultIDRPeriod(rateNum, rateDen int64) uint32 {
 // host's cores.
 const encoderThreads = 4
 
+// colourTags returns the x264 parameters that write a flow's colorspace and
+// transfer characteristic into the SPS.
+//
+// A decoder guesses the matrix of an untagged picture from its size. Chrome
+// takes one of 360 lines for BT.601, so a BT.709 picture scaled down to that
+// height comes out in other colours: a green of 191 as 223.
+//
+// A colorspace or transfer not listed, or none, gives no tags, since a wrong
+// one is worse than the guess. IS-04 defaults the transfer to SDR.
+func colourTags(colorspace, transfer string) string {
+	var primaries, matrix, trc string
+	switch colorspace {
+	case "BT709":
+		primaries, matrix, trc = "bt709", "bt709", "bt709"
+	case "BT2020", "BT2100":
+		// The transfer of BT.2020 at 10 bits, which is the curve of BT.709.
+		primaries, matrix, trc = "bt2020", "bt2020nc", "bt2020-10"
+	default:
+		return ""
+	}
+	switch transfer {
+	case "", "SDR":
+	case "HLG":
+		trc = "arib-std-b67"
+	case "PQ":
+		trc = "smpte2084"
+	default:
+		return ""
+	}
+	return ":colorprim=" + primaries + ":transfer=" + trc + ":colormatrix=" + matrix
+}
+
 // buildFFmpegArgs assembles the ffmpeg command line from params. Kept
 // separate to keep NewH264Encoder readable and to make these knobs easy to
 // inspect in tests.
@@ -159,8 +195,9 @@ func buildFFmpegArgs(p EncoderParams) []string {
 		"-g", strconv.FormatUint(uint64(idr), 10),
 		// Sliced threads, which tune=zerolatency also sets; see
 		// encoderThreads. scenecut=0 keeps IDRs strictly at -g intervals so
-		// late-joining readers recover predictably.
-		"-x264-params", "sliced-threads=1:scenecut=0",
+		// late-joining readers recover predictably. The colour tags go to x264
+		// rather than into ffmpeg's -colorspace, which may convert the picture.
+		"-x264-params", "sliced-threads=1:scenecut=0"+colourTags(p.Colorspace, p.Transfer),
 		// Repeat SPS/PPS at every IDR so late-joining RTSP readers can decode.
 		// NUT asks for global headers, so x264 writes them to extradata
 		// only, and this is what puts them in-band.
