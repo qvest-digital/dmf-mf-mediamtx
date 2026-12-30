@@ -131,6 +131,39 @@ func TestV210DitherKeepsTheTenBitLevel(t *testing.T) {
 	}
 }
 
+func TestV210DitherKeepsTheMeanOfTwoChromaLines(t *testing.T) {
+	// The mean of two lines that differ lies between two 10-bit values.
+	// Rounding it before the dither, or reading one line twice, loses that.
+	const width, height, stride = 8, 8, 128
+	fill := func(n int, v uint16) []uint16 {
+		out := make([]uint16, n)
+		for i := range out {
+			out[i] = v
+		}
+		return out
+	}
+	pair := append(
+		packV210Line10(fill(width, 500), fill(width/2, 400), fill(width/2, 600), stride),
+		packV210Line10(fill(width, 500), fill(width/2, 401), fill(width/2, 603), stride)...)
+	src := bytes.Repeat(pair, height/2)
+	u, err := NewV210Unpacker(width, height)
+	require.NoError(t, err)
+	y := make([]byte, width*height)
+	cb, cr := make([]byte, width*height/4), make([]byte, width*height/4)
+	require.NoError(t, u.Unpack(src, stride, y, cb, cr))
+
+	sum := func(plane []byte) int {
+		total := 0
+		for _, v := range plane {
+			total += int(v)
+		}
+		return total
+	}
+	// Sixteen samples at a quarter of the 10-bit mean, 400.5 and 601.5.
+	require.Equal(t, 1602, sum(cb))
+	require.Equal(t, 2406, sum(cr))
+}
+
 func TestV210DitherDoesNotWrapAtWhite(t *testing.T) {
 	// 1023 is not a legal video level, but a generator may write it.
 	y, cb, cr := unpackFlat(t, 12, 4, 1023, 1023, 1023)
