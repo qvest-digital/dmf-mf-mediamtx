@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.0.0-rc.22](https://github.com/qvest-digital/dmf-mf-mediamtx/compare/mxl-v1.0.0-rc.21...mxl-v1.0.0-rc.22) (2026-12-30)
+
+
+### Features
+
+* **mxl:** dither the 10-bit picture down to 8 bits ([#76](https://github.com/qvest-digital/dmf-mf-mediamtx/issues/76)) ([7a42521](https://github.com/qvest-digital/dmf-mf-mediamtx/commit/7a42521b789c5b7739d9b776e5784371e27bd558))
+
+
+### Bug Fixes
+
+* **mxl:** write the flow's colours into the H.264 stream ([#75](https://github.com/qvest-digital/dmf-mf-mediamtx/issues/75)) ([57291cc](https://github.com/qvest-digital/dmf-mf-mediamtx/commit/57291cc54323743947cfc443217a647f3102c5f2))
+
+
+### Build System
+
+* **image:** ship license texts of the binary's components ([#73](https://github.com/qvest-digital/dmf-mf-mediamtx/issues/73)) ([3915875](https://github.com/qvest-digital/dmf-mf-mediamtx/commit/39158751cfe5f3a28f33b0c39a880430afea13c8))
+
 ## [1.0.0-rc.21](https://github.com/qvest-digital/dmf-mf-mediamtx/compare/mxl-v1.0.0-rc.20...mxl-v1.0.0-rc.21) (2026-12-16)
 
 
